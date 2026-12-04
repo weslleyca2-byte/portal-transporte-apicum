@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Administrativo - Portal Apicum</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #2c3e50; color: white; display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .container { background: white; color: #333; padding: 25px; border-radius: 12px; width: 100%; max-width: 520px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        h2 { text-align: center; color: #2c3e50; margin-top: 0; }
+        label { font-size: 12px; font-weight: bold; color: #555; display: block; margin-top: 6px; }
+        input, select { width: 100%; padding: 11px; margin: 4px 0 8px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        button, .btn-link-acao { width: 100%; padding: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 10px; transition: 0.3s; text-align: center; display: inline-block; box-sizing: border-box; text-decoration: none; font-size: 14px; }
+        .btn-primary { background: #3498db; color: white; }
+        .btn-success { background: #27ae60; color: white; }
+        .btn-info { background: #17a2b8; color: white; margin-top: 15px; }
+        .btn-secondary { background: #95a5a6; color: white; }
+        .hidden { display: none; }
+
+        .msg-erro { background: #fadbd8; border-left: 5px solid #e74c3c; color: #c0392b; padding: 10px; border-radius: 4px; font-size: 14px; margin-bottom: 10px; }
+        .msg-sucesso { background: #d4efdf; border-left: 5px solid #27ae60; color: #1e8449; padding: 10px; border-radius: 4px; font-weight: bold; text-align: center; margin: 10px 0; font-size: 14px; }
+
+        #listaViagens { background: #f8f9fa; border-radius: 8px; padding: 12px; margin-top: 12px; border: 1px solid #ddd; max-height: 420px; overflow-y: auto; }
+        .cabecalho-lista { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; border-bottom: 2px solid #eee; padding-bottom: 10px; gap: 8px; }
+        .busca-container { position: relative; width: 62%; }
+        .busca-container input { margin: 0; padding: 8px 30px 8px 10px; font-size: 13px; border-radius: 20px; }
+        .busca-container span { position: absolute; right: 10px; top: 8px; color: #888; }
+        .viagem-item { background: white; padding: 12px; margin-bottom: 8px; border-radius: 6px; display: flex; flex-direction: column; border-left: 5px solid #17a2b8; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .viagem-info { font-size: 14px; line-height: 1.4; }
+        .badge-modal { background: #2c3e50; color: white; font-size: 11px; padding: 2px 7px; border-radius: 4px; margin-right: 5px; }
+        .acoes { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
+        .btn-del { background: #e74c3c; color: white; padding: 6px 10px; font-size: 12px; width: auto; margin-top: 0; }
+        .btn-edit { background: #f39c12; color: white; padding: 6px 10px; font-size: 12px; width: auto; margin-top: 0; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 th:text="${rotaForm.id != null ? 'Editando: ' + rotaForm.operadorNome : 'Gerenciamento de Transportes'}">
+        Gerenciamento de Transportes
+    </h2>
+
+    <div th:if="${param.sucesso}" class="msg-sucesso">✅ Operação realizada e salva no banco de dados!</div>
+    <div th:if="${param.excluida}" class="msg-sucesso">🗑️ Registro removido com sucesso!</div>
+    <div id="alertaForm" class="hidden msg-erro"></div>
+
+    <form id="formTransporte" th:action="@{/admin/salvar}" method="post" onsubmit="return validarFormulario()">
+        <input type="hidden" name="id" th:value="${rotaForm.id}">
+
+        <label for="modalId">Modal de Transporte *</label>
+        <select id="modalId" name="modalId">
+            <option value="">Selecione o modal...</option>
+            <option th:each="m : ${modais}"
+                    th:value="${m.id}"
+                    th:text="${m.nome}"
+                    th:selected="${rotaForm.modal != null and rotaForm.modal.id == m.id}"></option>
+        </select>
+
+        <label for="origem">Local de Origem *</label>
+        <input type="text" id="origem" name="origem"
+               th:value="${rotaForm.origem != null ? rotaForm.origem : 'Apicum-Açu'}"
+               placeholder="Ex: Apicum-Açu">
+
+        <label for="dest">Cidade / Local de Destino *</label>
+        <input type="text" id="dest" name="destino"
+               th:value="${rotaForm.destino}"
+               placeholder="Ex: São Luís, Povoado Cabeceira, Praia...">
+
+        <label for="pontoEmbarque">Ponto de Embarque / Atracadouro *</label>
+        <input type="text" id="pontoEmbarque" name="pontoEmbarque"
+               th:value="${rotaForm.pontoEmbarque}"
+               placeholder="Ex: Terminal Rodoviário / Porto Municipal">
+
+        <label for="diaSemana">Dias de Circulação *</label>
+        <select id="diaSemana" name="diasSemana">
+            <option value="">Selecione os dias de circulação...</option>
+            <option value="Todos os dias" th:selected="${diaAtual == 'Todos os dias'}">Todos os dias</option>
+            <option value="Segunda a Sexta" th:selected="${diaAtual == 'Segunda a Sexta'}">Segunda a Sexta</option>
+            <option value="Segunda a Sábado" th:selected="${diaAtual == 'Segunda a Sábado'}">Segunda a Sábado</option>
+            <option value="Sábado e Domingo" th:selected="${diaAtual == 'Sábado e Domingo'}">Sábado e Domingo</option>
+            <option value="Conforme tábua de marés" th:selected="${diaAtual == 'Conforme tábua de marés'}">Conforme tábua de marés</option>
+        </select>
+
+        <label for="hora">Horário de Referência (Saída) *</label>
+        <input type="time" id="hora" name="horaSaida" th:value="${horaAtual}">
+
+        <label for="nome">Nome da Empresa / Van / Barqueiro *</label>
+        <input type="text" id="nome" name="operadorNome"
+               th:value="${rotaForm.operadorNome}"
+               placeholder="Ex: Expresso Litoral Norte">
+
+        <label for="whats">WhatsApp (55 + DDD + Número)</label>
+        <input type="text" id="whats" name="contatoWhatsapp"
+               th:value="${rotaForm.contatoWhatsapp}"
+               placeholder="Ex: 5598999999999">
+
+        <label for="insta">Instagram (opcional)</label>
+        <input type="text" id="insta" name="instagram"
+               th:value="${rotaForm.instagram}"
+               placeholder="Ex: @empresa">
+
+        <label for="observacao">Observação Operacional (opcional)</label>
+        <input type="text" id="observacao" name="observacao"
+               th:value="${obsAtual}"
+               placeholder="Ex: Confirmar tarifa e tábua de marés via WhatsApp">
+
+        <button type="submit" class="btn-success"
+                th:text="${rotaForm.id != null ? 'Atualizar Dados' : 'Salvar e Publicar'}">
+            Salvar e Publicar
+        </button>
+
+        <a th:if="${rotaForm.id != null}" th:href="@{/admin}" class="btn-link-acao btn-secondary">
+            Cancelar Edição / Novo Cadastro
+        </a>
+    </form>
+
+    <button type="button" class="btn-info" id="btnToggleLista" onclick="toggleLista()">
+        ❌ Esconder Empresas Cadastradas
+    </button>
+
+    <div id="listaViagens">
+        <div class="cabecalho-lista">
+            <h4 style="margin:0">Cadastros (<span th:text="${#lists.size(rotas)}">0</span>):</h4>
+            <div class="busca-container">
+                <input type="text" id="buscaAdm" placeholder="Filtrar por nome ou destino..." onkeyup="filtrarEmpresasAdm()">
+                <span>🔍</span>
+            </div>
+        </div>
+
+        <div id="corpoLista">
+            <p th:if="${#lists.isEmpty(rotas)}" style="font-size:13px; color:#666;">
+                Nenhuma empresa ou rota cadastrada ainda.
+            </p>
+
+            <div class="viagem-item" th:each="r : ${rotas}">
+                <div class="viagem-info">
+                    <span class="badge-modal" th:text="${r.modal.nome}">Modal</span>
+                    <strong th:text="${r.operadorNome}">Empresa</strong><br>
+                    <small>
+                        <span th:text="${r.origem + ' → ' + r.destino}">Trajeto</span>
+                        <span th:if="${!#lists.isEmpty(r.horarios)}">
+                            | <strong th:text="${r.horarios[0].horaSaida}">06:00</strong> (<span th:text="${r.horarios[0].diasSemana}">Dias</span>)
+                        </span>
+                    </small>
+                </div>
+                <div class="acoes">
+                    <a th:href="@{/admin/editar/{id}(id=${r.id})}" class="btn-link-acao btn-edit">✏️ Editar</a>
+                    <form th:action="@{/admin/excluir/{id}(id=${r.id})}" method="post" style="margin:0;"
+                          onsubmit="return confirm('Tem certeza que deseja remover esta empresa?');">
+                        <button type="submit" class="btn-del">🗑️ Remover</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <hr style="margin-top: 20px; border: 0; border-top: 1px solid #afe2f1;">
+    <a th:href="@{/}" class="btn-link-acao btn-primary" style="margin-top: 0;">🌐 Visualizar Portal Público</a>
+
+    <form id="formLogout" th:action="@{/logout}" method="post">
+        <button type="submit" class="btn-primary" style="background:#7f8c8d">Sair do Sistema</button>
+    </form>
+</div>
+
+<script>
+    // Timer de Inatividade de 15 minutos mantido do modelo original
+    let timerInatividade;
+    function resetarTimer() {
+        clearTimeout(timerInatividade);
+        timerInatividade = setTimeout(() => {
+            alert("Sessão expirada por inatividade. Faça login novamente.");
+            document.getElementById('formLogout').submit();
+        }, 15 * 60 * 1000);
+    }
+    window.onload = resetarTimer;
+    window.onmousemove = resetarTimer;
+    window.onkeypress = resetarTimer;
+
+    // Validação dinâmica antes de enviar ao Spring Boot
+    function validarFormulario() {
+        const modal = document.getElementById('modalId').value;
+        const origem = document.getElementById('origem').value.trim();
+        const dest = document.getElementById('dest').value.trim();
+        const ponto = document.getElementById('pontoEmbarque').value.trim();
+        const dia = document.getElementById('diaSemana').value;
+        const hora = document.getElementById('hora').value;
+        const nome = document.getElementById('nome').value.trim();
+
+        if (!modal) { mostrarErro("Selecione o <strong>Modal de Transporte</strong>."); return false; }
+        if (!origem) { mostrarErro("O campo <strong>Origem</strong> é obrigatório."); return false; }
+        if (!dest) { mostrarErro("O campo <strong>Destino</strong> é obrigatório."); return false; }
+        if (!ponto) { mostrarErro("O <strong>Ponto de Embarque</strong> é obrigatório."); return false; }
+        if (!dia) { mostrarErro("Selecione os <strong>Dias de Circulação</strong>."); return false; }
+        if (!hora) { mostrarErro("O <strong>Horário de Referência</strong> é obrigatório."); return false; }
+        if (!nome) { mostrarErro("O <strong>Nome da Empresa/Operador</strong> é obrigatório."); return false; }
+
+        document.getElementById('alertaForm').classList.add('hidden');
+        return true;
+    }
+
+    function mostrarErro(msg) {
+        const alerta = document.getElementById('alertaForm');
+        alerta.innerHTML = `⚠️ ${msg}`;
+        alerta.classList.remove('hidden');
+        window.scrollTo(0, 0);
+    }
+
+    function toggleLista() {
+        const lista = document.getElementById('listaViagens');
+        const btn = document.getElementById('btnToggleLista');
+        if (lista.classList.contains('hidden')) {
+            lista.classList.remove('hidden');
+            btn.innerHTML = "❌ Esconder Empresas Cadastradas";
+        } else {
+            lista.classList.add('hidden');
+            btn.innerHTML = "Visualizar Empresas Cadastradas";
+        }
+    }
+
+    function filtrarEmpresasAdm() {
+        const termo = document.getElementById('buscaAdm').value.toLowerCase();
+        const itens = document.querySelectorAll('.viagem-item');
+        itens.forEach(item => {
+            const texto = item.innerText.toLowerCase();
+            item.style.display = texto.includes(termo) ? "flex" : "none";
+        });
+    }
+</script>
+</body>
+</html>

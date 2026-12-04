@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal do Transporte Apicum</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 25px 15px; margin: 0; }
+        .card { background: white; padding: 28px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 460px; text-align: center; }
+        h1 { color: #0056b3; margin-bottom: 6px; font-size: 23px; }
+        .subtitulo { color: #555; font-size: 14px; margin-top: 0; margin-bottom: 18px; }
+        input, select { width: 100%; padding: 11px; margin: 6px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
+        .btn-busca { width: 100%; padding: 12px; background: #0056b3; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin-top: 10px; font-size: 15px; transition: 0.2s; }
+        .btn-busca:hover { background: #004494; }
+        .btn-limpar { display: inline-block; margin-top: 8px; font-size: 13px; color: #666; text-decoration: none; }
+        .resultados { margin-top: 22px; text-align: left; }
+
+        .viagem-card { background: #fff; border: 1px solid #eee; border-left: 5px solid #28a745; padding: 15px; margin-bottom: 14px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .topo-card { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
+        .badge-modal { background: #0056b3; color: white; font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 12px; }
+        .linha-info { font-size: 14px; color: #333; margin: 4px 0; }
+        .obs-texto { font-size: 12px; color: #666; font-style: italic; margin-top: 5px; background: #f8f9fa; padding: 6px 8px; border-radius: 5px; }
+
+        .links-contato { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .link-zap { color: #25D366; text-decoration: none; font-weight: bold; font-size: 13px; border: 1px solid #25D366; padding: 6px 10px; border-radius: 6px; transition: 0.2s; }
+        .link-zap:hover { background: #25D366; color: white; }
+        .link-insta { color: #E1306C; text-decoration: none; font-weight: bold; font-size: 13px; border: 1px solid #E1306C; padding: 6px 10px; border-radius: 6px; transition: 0.2s; }
+        .link-insta:hover { background: #E1306C; color: white; }
+
+        .rodape { margin-top: 22px; padding-top: 14px; border-top: 1px solid #eee; font-size: 12px; color: #888; }
+        .rodape a { color: #0056b3; text-decoration: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>PORTAL DO TRANSPORTE APICUM</h1>
+    <p class="subtitulo">Consulta Pública de Rotas, Pontos de Embarque e Contatos</p>
+
+    <form method="get" th:action="@{/}">
+        <select name="modalId">
+            <option value="">Todos os modais (Rodoviário, Vans, Barcos)</option>
+            <option th:each="m : ${modais}"
+                    th:value="${m.id}"
+                    th:text="${m.nome}"
+                    th:selected="${m.id == modalSelecionado}"></option>
+        </select>
+
+        <input type="text" name="origem" th:value="${origemFiltro}" placeholder="Origem (ex: Apicum-Açu)">
+        <input type="text" name="destino" th:value="${destinoFiltro}" placeholder="Para onde você vai? (ex: São Luís)">
+
+        <select name="diaSemana">
+            <option value="">Qualquer dia</option>
+            <option value="Todos os dias" th:selected="${diaFiltro == 'Todos os dias'}">Todos os dias</option>
+            <option value="Segunda a Sexta" th:selected="${diaFiltro == 'Segunda a Sexta'}">Segunda a Sexta</option>
+            <option value="Segunda a Sábado" th:selected="${diaFiltro == 'Segunda a Sábado'}">Segunda a Sábado</option>
+            <option value="Sábado e Domingo" th:selected="${diaFiltro == 'Sábado e Domingo'}">Sábado e Domingo</option>
+            <option value="Conforme tábua de marés" th:selected="${diaFiltro == 'Conforme tábua de marés'}">Conforme tábua de marés</option>
+        </select>
+
+        <button type="submit" class="btn-busca">Pesquisar Horários e Rotas</button>
+        <a th:if="${modalSelecionado != null or (origemFiltro != null and !origemFiltro.isEmpty()) or (destinoFiltro != null and !destinoFiltro.isEmpty()) or (diaFiltro != null and !diaFiltro.isEmpty())}"
+           th:href="@{/}" class="btn-limpar">Limpar filtros</a>
+    </form>
+
+    <div id="listaResultados" class="resultados">
+        <p th:if="${#lists.isEmpty(rotas)}" style="color:gray; text-align:center; font-size:14px;">
+            Nenhum transporte encontrado para essa rota ou dia.
+        </p>
+
+        <div class="viagem-card" th:each="r : ${rotas}">
+            <div class="topo-card">
+                <strong style="font-size:16px; color:#222;" th:text="${r.operadorNome}">Operador</strong>
+                <span class="badge-modal" th:text="${r.modal.nome}">Modal</span>
+            </div>
+
+            <div class="linha-info">
+                📍 <strong>Trajeto:</strong> <span th:text="${r.origem + ' → ' + r.destino}">Origem → Destino</span>
+            </div>
+            <div class="linha-info">
+                🚏 <strong>Embarque:</strong> <span th:text="${r.pontoEmbarque}">Ponto de Embarque</span>
+            </div>
+
+            <div th:each="h : ${r.horarios}">
+                <div class="linha-info">
+                    ⏰ <strong>Referência:</strong> <span th:text="${h.horaSaida}">06:00</span> (<span th:text="${h.diasSemana}">Dias</span>)
+                </div>
+                <div class="obs-texto" th:if="${h.observacao != null and !h.observacao.isEmpty()}" th:text="${h.observacao}">
+                    Observação
+                </div>
+            </div>
+
+            <div class="links-contato">
+                <a th:if="${r.contatoWhatsapp != null and !r.contatoWhatsapp.isEmpty()}"
+                   th:href="'https://wa.me/' + ${#strings.startsWith(r.contatoWhatsapp, '55') ? r.contatoWhatsapp : '55' + r.contatoWhatsapp}"
+                   target="_blank" class="link-zap">
+                    💬 Consultar Tarifa / Maré no WhatsApp
+                </a>
+                <a th:if="${r.instagram != null and !r.instagram.isEmpty()}"
+                   th:href="'https://instagram.com/' + ${#strings.replace(r.instagram, '@', '')}"
+                   target="_blank" class="link-insta">
+                    📷 Instagram
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="rodape">
+        Apicum-Açu - MA • <a th:href="@{/admin}">Área Administrativa</a>
+    </div>
+</div>
+
+</body>
+</html>
