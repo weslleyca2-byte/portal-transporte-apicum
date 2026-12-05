@@ -5,7 +5,6 @@ import ANALISE.E.DESENVOLVIMENTO.DE.SISTEMAS.portal_transporte.repository.*;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.LocalTime;
 
 @Configuration
@@ -13,18 +12,8 @@ public class DataInitializer {
 
     @Bean
     public CommandLineRunner carregarDadosIniciais(ModalRepository modalRepo,
-                                            RotaRepository rotaRepo,
-                                            UsuarioAdminRepository userRepo,
-                                            PasswordEncoder encoder) {
+                                                   RotaRepository rotaRepo) {
         return args -> {
-            if (userRepo.count() == 0) {
-                UsuarioAdmin admin = new UsuarioAdmin();
-                admin.setNome("Gestor Transporte Apicum");
-                admin.setLogin("admin");
-                admin.setSenhaHash(encoder.encode("apicum2026"));
-                userRepo.save(admin);
-            }
-
             if (modalRepo.count() == 0) {
                 Modal rodoviario = new Modal();
                 rodoviario.setNome("Rodoviário");
